@@ -1,5 +1,6 @@
 import { loadConfig } from './config.js'
-import { loadState, saveState, isOverrideActive } from './state.js'
+import { saveState, isOverrideActive } from './state.js'
+import { loadFreshState } from './usage.js'
 
 // PreToolUse Hook — blocks on every tool call while over the limit
 async function main() {
@@ -7,7 +8,7 @@ async function main() {
   for await (const chunk of process.stdin) raw += chunk
 
   const config = loadConfig()
-  const state  = loadState()
+  const state  = await loadFreshState()
 
   if (isOverrideActive(state)) process.exit(0)
 
@@ -25,26 +26,30 @@ async function main() {
     : `Weekly limit ${config.weekly.stop}% reached (currently ${state.weekly_pct.toFixed(0)}%)`
 
   if (config.graceful && !state.graceful_grace_used) {
-    // graceful: let this one call through so Claude can wrap up, then block from the next call on
+    // graceful: let this one call through, and tell Claude (via additionalContext — stderr never reaches it) to wrap up
     saveState({ ...state, graceful_grace_used: true })
-    process.stderr.write(
-      `\n[claude-ration] ${reason}. This tool call is allowed. ` +
-      `Please wrap up what you're doing — the next tool call will be blocked.\n`
-    )
+    process.stdout.write(JSON.stringify({
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        permissionDecision: 'allow',
+        additionalContext:
+          `[claude-ration] ${reason}. This tool call was allowed, but every further tool call will be blocked. ` +
+          `Do not start new work. Leave files in a consistent state, then summarize what is done and what remains, and stop.`,
+      },
+    }))
     process.exit(0)
   }
 
   // hard stop, or the graceful grace call was already used: block immediately
-  const output = {
+  process.stdout.write(JSON.stringify({
     hookSpecificOutput: {
       hookEventName: 'PreToolUse',
       permissionDecision: 'deny',
-      permissionDecisionReason: config.graceful
-        ? `[claude-ration] ${reason}. Grace call already used. Stopping.`
-        : `[claude-ration] ${reason}. Stopping immediately.`,
+      permissionDecisionReason:
+        `[claude-ration] ${reason}. Tool calls are blocked. ` +
+        `Summarize what is done and what remains for the user, then stop. The user can run \`claude-ration override\` to continue.`,
     },
-  }
-  process.stdout.write(JSON.stringify(output))
+  }))
   process.exit(0)
 }
 
