@@ -11,6 +11,9 @@
     <a href="https://npmjs.com/package/claude-ration">
       <img src="https://img.shields.io/npm/dm/claude-ration?color=black&style=flat-square" alt="npm downloads" />
     </a>
+    <a href="https://github.com/Melonisjy/claude-ration/actions/workflows/ci.yml">
+      <img src="https://img.shields.io/github/actions/workflow/status/Melonisjy/claude-ration/ci.yml?branch=main&color=black&style=flat-square&label=CI" alt="CI" />
+    </a>
     <a href="./LICENSE">
       <img src="https://img.shields.io/npm/l/claude-ration?color=black&style=flat-square" alt="license" />
     </a>
