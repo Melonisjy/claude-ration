@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.2.1
+
+### ⚠️ Re-run install
+
+Settings now go to `~/.claude/settings.json`, the documented user-level settings file. Earlier versions wrote to `~/.claude/settings.local.json`, which Claude Code may not read. After upgrading, run:
+
+```bash
+npm install -g claude-ration
+claude-ration install
+```
+
+`install` also removes claude-ration's old entries from `settings.local.json`.
+
+### Fixed
+
+- Graceful mode now actually tells Claude to wrap up. The message is sent as `additionalContext`; before, it went to stderr, which Claude never sees. The final deny message also asks Claude to summarize what is done and what remains.
+- Limits now work with any status line. The hooks fetch usage themselves when the cache is older than 1 minute. Before, usage only updated through claude-ration's own status line, so it stayed at 0% for claude-hud and other status line users.
+- `/ration-override`, `/ration-status` and `/ration-set` are no longer blocked by the prompt hook while you are over the limit.
+- Offline or without an OAuth token, the hooks back off for a minute instead of waiting 3s on every tool call.
+
+### Removed
+
+- The MCP server. It was registered in a settings file that Claude Code does not read MCP servers from. The slash commands cover the same actions. Drops the `@modelcontextprotocol/sdk` and `zod` dependencies.
+- Project-level install into `./.claude/settings.local.json`. With the user-level install it made the hooks run twice.
+
 ## 0.2.0
 
 ### ⚠️ Upgrade required

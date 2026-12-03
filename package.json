@@ -1,6 +1,6 @@
 {
   "name": "claude-ration",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Automatically stops Claude Code when it hits your custom usage threshold",
   "type": "module",
   "bin": {
@@ -42,9 +42,5 @@
     "tsup": "^8.0.0",
     "typescript": "^5.0.0",
     "vitest": "^1.0.0"
-  },
-  "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.29.0",
-    "zod": "^4.4.3"
   }
 }
