@@ -1,5 +1,5 @@
 import { loadConfig } from './config.js'
-import { saveState, isOverrideActive, blockedBy, describeBlock } from './state.js'
+import { saveState, isOverrideActive, blockedBy, describeBlock, OVERRIDE_CMD } from './state.js'
 import { loadFreshState } from './usage.js'
 
 // PreToolUse Hook — blocks on every tool call while over the limit
@@ -43,7 +43,7 @@ async function main() {
       permissionDecision: 'deny',
       permissionDecisionReason:
         `[claude-ration] ${reason}. Tool calls are blocked. ` +
-        `Summarize what is done and what remains for the user, then stop. The user can run /ration-override to continue.`,
+        `Summarize what is done and what remains for the user, then stop. The user can run ${OVERRIDE_CMD} to continue.`,
     },
   }))
   process.exit(0)

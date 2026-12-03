@@ -6,6 +6,10 @@ name: Release
 # Uses npm Trusted Publishing (OIDC): no npm token or 2FA code needed.
 # One-time setup on npmjs.com: package settings → Trusted Publisher → GitHub Actions,
 # repository Melonisjy/claude-ration, workflow file release.yml.
+#
+# After the npm release, point the plugin at it (the plugin installs the published package):
+#   cd plugin && npm install claude-ration@<version> --save-exact
+#   set "version" in plugin/.claude-plugin/plugin.json to <version>, commit, push
 
 on:
   push:

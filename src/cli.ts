@@ -79,7 +79,7 @@ function cmdInstall() {
 description: Show claude-ration usage and current limits
 allowed-tools: Bash(claude-ration *)
 ---
-Run this and show the output:
+Output of the command below. Show it to the user as-is, then stop. Do not run anything yourself.
 !\`claude-ration status\`
 `)
 
@@ -88,7 +88,7 @@ description: Set claude-ration limit (e.g. /ration-set daily.stop 75)
 argument-hint: <daily.stop|daily.warn|weekly.stop|weekly.warn|graceful> <value>
 allowed-tools: Bash(claude-ration *)
 ---
-Run this and show the result:
+Output of the command below. Show it to the user as-is, then stop. Do not run anything yourself.
 !\`claude-ration config set $ARGUMENTS\`
 `)
 
@@ -97,7 +97,7 @@ description: Temporarily disable claude-ration limits (e.g. /ration-override 30)
 argument-hint: [minutes|off]
 allowed-tools: Bash(claude-ration *)
 ---
-Run this and show the result:
+Output of the command below. Show it to the user as-is, then stop. Do not run anything yourself.
 !\`claude-ration override $ARGUMENTS\`
 `)
 

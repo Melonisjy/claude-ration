@@ -1,5 +1,5 @@
 import { loadConfig } from './config.js'
-import { saveState, isOverrideActive, isDataStale, blockedBy, describeBlock, formatDuration } from './state.js'
+import { saveState, isOverrideActive, isDataStale, blockedBy, describeBlock, formatDuration, OVERRIDE_CMD } from './state.js'
 import { loadFreshState } from './usage.js'
 
 const STALE_WARN_EVERY_MS = 60 * 60_000
@@ -9,9 +9,9 @@ async function main() {
   let raw = ''
   for await (const chunk of process.stdin) raw += chunk
 
-  // our own slash commands (/ration-override, /ration-status, /ration-set) must work while blocked
+  // our own slash commands (/ration-override etc., or /ration:override etc. from the plugin) must work while blocked
   try {
-    if (/^\s*\/ration-/.test(JSON.parse(raw).prompt ?? '')) process.exit(0)
+    if (/^\s*\/ration[-:]/.test(JSON.parse(raw).prompt ?? '')) process.exit(0)
   } catch {}
 
   const config = loadConfig()
@@ -25,7 +25,7 @@ async function main() {
     // exit 2 = UserPromptSubmit block signal; stderr is shown to the user
     process.stderr.write(
       `\n🛡️  claude-ration: ${describeBlock(block)}.\n` +
-      `New prompts are blocked. To continue anyway: /ration-override [minutes]\n\n`
+      `New prompts are blocked. To continue anyway: ${OVERRIDE_CMD} [minutes]\n\n`
     )
     process.exit(2)
   }

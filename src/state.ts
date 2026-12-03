@@ -108,6 +108,9 @@ export function blockedBy(config: GuardianConfig, state: GuardianState, now = Da
   return null
 }
 
+// Claude Code sets CLAUDE_PLUGIN_ROOT for plugin hooks; plugin commands are namespaced (/ration:override)
+export const OVERRIDE_CMD = process.env.CLAUDE_PLUGIN_ROOT ? '/ration:override' : '/ration-override'
+
 export function describeBlock(b: Block, now = Date.now()): string {
   const name = b.window === 'daily' ? '5-hour' : 'Weekly'
   return `${name} usage ${b.pct.toFixed(0)}% reached the ${b.stop}% limit (resets in ${formatDuration(secondsUntil(b.resetsAt, now))})`
