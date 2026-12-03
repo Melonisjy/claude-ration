@@ -1,8 +1,8 @@
 <div align="center">
   <h1>claude-ration</h1>
   <p>
-    <strong>别再让 Claude Code 在任务执行到一半时因额度耗尽而突然中断。</strong><br />
-    当使用量达到自定义阈值时，自动收尾当前工作并安全暂停 Claude Code 会话。
+    <strong>在额度上限把 Claude Code 拦腰截断之前，先让它停下来。</strong><br />
+    用量达到你设定的阈值时，Claude 会收到收尾并总结的指示，然后停止——工作区保持干净，剩余额度留作备用。
   </p>
   <p>
     <a href="https://npmjs.com/package/claude-ration">
@@ -20,21 +20,32 @@
   </p>
 </div>
 
+<!-- TODO: 演示 GIF —— 达到上限 → Claude 收尾总结 → 停止 -->
+
 ---
 
 ## 为什么需要 `claude-ration`？
 
 长时间运行 Claude Code 很高效——直到你在重构中途撞上 5 小时或每周额度上限，文件改到一半就被强行中断。
 
-`claude-ration` 是基于 Claude Code hooks 的用量管控工具：
+`ccusage` 或各种状态栏只是**显示**用量。`claude-ration` 通过 Claude Code hooks 真正**采取行动**：
+
 - **提前停下：** 用量超过 `stop` 阈值后，新的提示词和工具调用都会被拦截。
-- **Graceful 模式：** 超限后的第一次工具调用仍会放行，让 Claude 完成当前步骤；之后的调用会被拦截。
-- **保留余量：** 在 `70%` 停下，剩余额度留给紧急修复（需要时使用 `override`）。
+- **优雅收尾：** 超限后的第一次工具调用仍会执行，同时提示 Claude 完成当前步骤、总结已完成和待完成的工作，然后停止。
+- **保留余量：** 在 `70%` 停下，剩余额度留给紧急修复（需要时使用 `/ration-override`）。
 - **实时状态栏：** 以彩色进度条显示 5 小时和每周用量。
 
 ```
 daily 42% ████░░░░░░ /70%  weekly 18% ██░░░░░░░░ /80%  reset 2h 13m
 ```
+
+---
+
+## 环境要求
+
+- 使用 **Claude 订阅（Pro / Max）** 登录的 **Claude Code**。使用 API key 登录时没有用量数据，因此不会进行任何限制。
+- **Node.js 18+**
+- Windows、Linux、macOS
 
 ---
 
@@ -45,16 +56,30 @@ npm install -g claude-ration
 claude-ration install
 ```
 
-然后重启 Claude Code 即可。
+重启 Claude Code 即可。
 
 > 必须全局安装：hooks 直接调用 `claude-ration` 可执行文件，避免每次工具调用都查询 npm。因此 `npx claude-ration install` 会被拒绝。
 
 `install` 会写入 `~/.claude/settings.json`：
-- `statusLine` —— **仅在你尚未配置其他状态栏时**（见[使用其他状态栏](#使用其他状态栏)）
 - `UserPromptSubmit` 和 `PreToolUse` hooks —— 追加在已有 hooks 之后，原有 hooks 保持不变
+- `statusLine` —— **仅在你尚未配置状态栏时**（无论哪种情况限制都会生效，见[使用其他状态栏](#使用其他状态栏)）
 - 斜杠命令 `/ration-status`、`/ration-set`、`/ration-override`
 
-卸载：`claude-ration uninstall`，只会删除 claude-ration 自己添加的条目。
+### 升级
+
+```bash
+npm install -g claude-ration
+claude-ration install
+```
+
+从 `0.2.0` 及更早版本升级时需要重新运行 `install`（配置位置已改为 `~/.claude/settings.json`）。详见 [CHANGELOG](./CHANGELOG.md)。
+
+### 卸载
+
+```bash
+claude-ration uninstall        # 仅从配置中删除 claude-ration 的条目
+npm uninstall -g claude-ration
+```
 
 ---
 
@@ -64,12 +89,13 @@ claude-ration install
 | :--- | :--- |
 | `claude-ration install` | 注册 hooks、状态栏和斜杠命令 |
 | `claude-ration uninstall` | 仅删除 claude-ration 的条目 |
-| `claude-ration status` | 显示当前用量和阈值 |
+| `claude-ration status` | 当前用量、阈值、重置时间以及是否被拦截 |
 | `claude-ration config` | 输出当前配置 |
-| `claude-ration config set <key> <0-100>` | 修改阈值，例如 `config set daily.stop 75` |
-| `claude-ration override [分钟]` | 临时解除限制（默认 60 分钟） |
+| `claude-ration config set <key> <value>` | 例如 `config set daily.stop 75`、`config set graceful false` |
+| `claude-ration override [分钟]` | 临时解除限制（默认 60 分钟，最多 1440 分钟） |
+| `claude-ration override off` | 提前结束 override |
 
-在 Claude Code 中：`/ration-status`、`/ration-set daily.stop 75`、`/ration-override 30`。
+在 Claude Code 中：`/ration-status`、`/ration-set daily.stop 75`、`/ration-override 30`。被拦截期间这些命令仍然可用。
 
 ---
 
@@ -87,11 +113,11 @@ claude-ration install
 
 | 键 | 默认值 | 说明 |
 | :--- | :--- | :--- |
-| `daily.warn` | `60` | 5 小时窗口用量（%）超过此值时状态栏变黄 |
-| `daily.stop` | `70` | 5 小时窗口用量（%）超过此值时拦截提示词和工具调用 |
+| `daily.warn` | `60` | 5 小时用量（%）超过此值时状态栏变黄 |
+| `daily.stop` | `70` | 5 小时用量（%）超过此值时拦截提示词和工具调用 |
 | `weekly.warn` | `70` | 每周用量（%）超过此值时状态栏变黄 |
 | `weekly.stop` | `80` | 每周用量（%）超过此值时拦截提示词和工具调用 |
-| `graceful` | `true` | 超限后再放行一次工具调用以便收尾。`false` 表示立即拦截（需直接编辑文件） |
+| `graceful` | `true` | 再放行一次工具调用以便收尾。`false` 表示立即拦截 |
 
 > `daily` 指的是 Claude 的 **5 小时**用量窗口，而不是自然日。
 
@@ -99,20 +125,36 @@ claude-ration install
 
 ## 工作原理
 
-1. **用量缓存：** 状态栏和 hooks 会获取当前 5 小时/每周用量并缓存到 `~/.claude/ration/state.json`（最多每分钟刷新一次）。
-2. **`UserPromptSubmit` hook：** 超过 `stop` 阈值时拦截新提示词，并显示原因和重置时间。
-3. **`PreToolUse` hook：** 超过 `stop` 阈值时，graceful 模式下放行一次工具调用并提示 Claude 收尾总结；之后全部拒绝，Claude 随之停止。
-4. **Override：** `claude-ration override 30` 临时解除限制 30 分钟。
+1. **用量：** hooks 和状态栏获取 5 小时/每周用量（最多每分钟一次），并缓存到 `~/.claude/ration/state.json`。
+2. **`UserPromptSubmit` hook：** 超过 `stop` 阈值时拦截新提示词，并显示原因以及该限制的重置时间。
+3. **`PreToolUse` hook：** 超过 `stop` 阈值时，graceful 模式下执行一次工具调用并提示 Claude 收尾；之后全部拒绝，Claude 给出总结后停止。
+4. **Override：** `/ration-override 30` 临时解除限制 30 分钟。
+
+如果 10 分钟内都无法获取用量，状态栏会显示 `ration: usage ? (stale)` 并发出警告（最多每小时一次）——claude-ration 不会在失败时假装用量为 0%。
 
 ### 使用其他状态栏
 
-hooks 会自行获取用量，因此无论使用哪种状态栏，限制都会生效。如果你已在使用其他状态栏，`install` 不会覆盖它，只是看不到用量进度条。如需显示，请改为 `"command": "claude-ration statusline"`，或在你自己的状态栏脚本中一并调用。
+hooks 会自行获取用量，因此无论使用哪种状态栏（claude-hud、ccstatusline 等），限制都会生效。如果你已有状态栏，`install` 不会覆盖它，只是看不到用量进度条。如需显示，请使用 `"command": "claude-ration statusline"`，或在你自己的状态栏脚本中一并调用。
 
-### 注意事项
+---
 
-- 用量读取自 Claude Code `/usage` 所用的接口，它不是公开 API，可能随时变更。
-- 凭据读取自 `~/.claude/.credentials.json`（macOS 上为钥匙串）。仅支持 Claude 订阅（OAuth）登录；使用 API key 时用量始终为 0%。
-- 被拦截期间，`/ration-override`、`/ration-status`、`/ration-set` 仍可使用，其他提示词会被拦截。
+## 故障排查
+
+| 现象 | 解决方法 |
+| :--- | :--- |
+| 状态栏显示 `usage ? (not fetched yet)` / `(stale)` | 运行 `claude-ration status` 查看原因。通常是 Claude Code 使用 API key 而非订阅登录、处于离线状态，或用量接口暂时限流（会自动恢复）。 |
+| `daily n/a` | 你的账户当前没有 5 小时限制，只适用每周限制。 |
+| 什么都没有被拦截 | 检查 `claude-ration status`。升级后请重新运行 `claude-ration install` 并重启 Claude Code。 |
+| hooks 报 `claude-ration: command not found` | 请全局安装：`npm install -g claude-ration` |
+| 被拦截但需要继续工作 | `/ration-override 30`（终端中为 `claude-ration override 30`），`override off` 结束。 |
+
+---
+
+## 隐私与安全
+
+- claude-ration 读取 Claude Code 保存在本地的 OAuth 令牌（`~/.claude/.credentials.json`，macOS 上为钥匙串），并**只**发送到 `api.anthropic.com` 以查询用量。
+- 没有遥测，也没有其他网络请求。其余数据都保存在 `~/.claude/ration/`。
+- 用量接口与 Claude Code `/usage` 使用的相同。它不是公开 API，可能随时变更；一旦变更，你会看到数据过期警告，而不是静默失效。
 
 ---
 

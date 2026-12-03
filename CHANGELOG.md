@@ -19,6 +19,19 @@ claude-ration install
 - Limits now work with any status line. The hooks fetch usage themselves when the cache is older than 1 minute. Before, usage only updated through claude-ration's own status line, so it stayed at 0% for claude-hud and other status line users.
 - `/ration-override`, `/ration-status` and `/ration-set` are no longer blocked by the prompt hook while you are over the limit.
 - Offline or without an OAuth token, the hooks back off for a minute instead of waiting 3s on every tool call.
+- No more silent failures: if usage can't be fetched for 10 minutes (expired login, API change, offline), the status line shows `ration: usage ? (stale)` and the prompt hook warns once an hour. Before, stale or missing data looked like 0% and nothing was blocked.
+- Reset times count down correctly and match the limit that blocked you. They were frozen at fetch time, and a weekly block showed the 5-hour reset.
+- The status line no longer calls the usage API on every redraw. That got the endpoint rate-limited (HTTP 429); fetches are now shared and capped at once a minute.
+- Accounts without a 5-hour limit show `daily n/a` instead of a misleading 0%.
+- `override abc`, `config set graceful 0` and other bad input print an error instead of crashing.
+
+### Added
+
+- `claude-ration override off` ends an override early.
+- `claude-ration config set graceful true|false`.
+- `claude-ration status` shows both reset times, whether you are blocked, an active override, and why usage can't be fetched.
+- Warning when a `warn` threshold is set above its `stop` threshold.
+- README: requirements, upgrading, uninstall, troubleshooting, privacy & security.
 
 ### Removed
 

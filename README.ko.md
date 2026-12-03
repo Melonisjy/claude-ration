@@ -1,8 +1,8 @@
 <div align="center">
   <h1>claude-ration</h1>
   <p>
-    <strong>Claude Code 작업 도중 사용량 한도(Rate Limit)로 갑자기 끊기는 일을 방지하세요.</strong><br />
-    설정한 임계값에 도달하면 진행 중인 작업을 깔끔하게 마무리하고 안전하게 멈춰주는 사용량 관리 도구입니다.
+    <strong>Claude Code가 사용량 한도에 걸려 파일 수정 도중 끊기기 전에 멈추게 합니다.</strong><br />
+    설정한 임계값에 도달하면 Claude에게 마무리와 요약을 지시한 뒤 멈춥니다. 작업 트리는 깔끔하게, 남은 사용량은 여유분으로 남습니다.
   </p>
   <p>
     <a href="https://npmjs.com/package/claude-ration">
@@ -20,21 +20,32 @@
   </p>
 </div>
 
+<!-- TODO: 데모 GIF — 한도 도달 → Claude가 마무리·요약 → 멈춤 -->
+
 ---
 
 ## 왜 `claude-ration`이 필요한가요?
 
 Claude Code로 긴 작업을 돌리다 보면, 리팩터링 도중 5시간 한도나 주간 한도에 걸려 파일이 반쯤 수정된 채로 끊기는 일이 생깁니다.
 
-`claude-ration`은 Claude Code 훅 기반의 사용량 관리 도구입니다:
+`ccusage`나 상태줄 도구는 사용량을 **보여주기만** 합니다. `claude-ration`은 Claude Code 훅으로 실제로 **멈추게** 합니다:
+
 - **한도 전에 멈춤:** 사용량이 `stop` 임계값을 넘으면 새 프롬프트와 도구 호출을 막습니다.
-- **Graceful 모드:** 한도를 넘은 뒤 첫 도구 호출 한 번은 허용해서 Claude가 현재 단계를 마무리하게 하고, 그다음 호출부터 막습니다.
-- **여유분 확보:** `70%`에서 멈추면 나머지 사용량은 급한 수정용으로 남습니다 (필요할 때 `override`).
+- **깔끔한 마무리:** 한도를 넘은 뒤 첫 도구 호출은 실행되고, Claude에게 현재 단계를 마무리한 뒤 한 일과 남은 일을 요약하고 멈추라고 지시합니다.
+- **여유분 확보:** `70%`에서 멈추면 나머지 사용량은 급한 수정용으로 남습니다 (필요하면 `/ration-override`).
 - **실시간 상태줄:** 5시간/주간 사용량을 색깔 막대로 보여줍니다.
 
 ```
 daily 42% ████░░░░░░ /70%  weekly 18% ██░░░░░░░░ /80%  reset 2h 13m
 ```
+
+---
+
+## 요구 사항
+
+- **Claude 구독(Pro / Max)** 으로 로그인한 **Claude Code**. API 키로 로그인하면 사용량 데이터가 없어서 아무것도 제한되지 않습니다.
+- **Node.js 18 이상**
+- Windows, Linux, macOS
 
 ---
 
@@ -45,16 +56,30 @@ npm install -g claude-ration
 claude-ration install
 ```
 
-그다음 Claude Code를 재시작하면 끝입니다.
+Claude Code를 재시작하면 끝입니다.
 
 > 전역 설치가 필요합니다. 훅이 `claude-ration` 바이너리를 직접 호출해야 도구 호출마다 npm 조회가 생기지 않기 때문입니다. 그래서 `npx claude-ration install`은 거부됩니다.
 
 `install`은 `~/.claude/settings.json`에 다음을 추가합니다:
-- `statusLine` — **다른 상태줄이 없을 때만** ([다른 상태줄을 쓰는 경우](#다른-상태줄을-쓰는-경우) 참고)
 - `UserPromptSubmit`, `PreToolUse` 훅 — 기존 훅 뒤에 추가되며, 기존 훅은 그대로 유지됩니다
+- `statusLine` — **다른 상태줄이 없을 때만** (어느 쪽이든 제한은 동작합니다. [다른 상태줄을 쓰는 경우](#다른-상태줄을-쓰는-경우) 참고)
 - 슬래시 명령 `/ration-status`, `/ration-set`, `/ration-override`
 
-제거는 `claude-ration uninstall` — claude-ration이 추가한 항목만 지웁니다.
+### 업그레이드
+
+```bash
+npm install -g claude-ration
+claude-ration install
+```
+
+`0.2.0` 이하에서 올릴 때는 `install`을 다시 실행해야 합니다 (설정 위치가 `~/.claude/settings.json`으로 바뀜). 자세한 내용은 [CHANGELOG](./CHANGELOG.md)를 참고하세요.
+
+### 제거
+
+```bash
+claude-ration uninstall        # 설정에서 claude-ration 항목만 제거
+npm uninstall -g claude-ration
+```
 
 ---
 
@@ -64,12 +89,13 @@ claude-ration install
 | :--- | :--- |
 | `claude-ration install` | 훅, 상태줄, 슬래시 명령 등록 |
 | `claude-ration uninstall` | claude-ration 항목만 제거 |
-| `claude-ration status` | 현재 사용량과 임계값 표시 |
+| `claude-ration status` | 현재 사용량, 임계값, 리셋 시간, 차단 여부 |
 | `claude-ration config` | 현재 설정 출력 |
-| `claude-ration config set <key> <0-100>` | 임계값 변경, 예: `config set daily.stop 75` |
-| `claude-ration override [분]` | 일시적으로 제한 해제 (기본 60분) |
+| `claude-ration config set <key> <value>` | 예: `config set daily.stop 75`, `config set graceful false` |
+| `claude-ration override [분]` | 일시적으로 제한 해제 (기본 60분, 최대 1440분) |
+| `claude-ration override off` | override 조기 종료 |
 
-Claude Code 안에서는: `/ration-status`, `/ration-set daily.stop 75`, `/ration-override 30`.
+Claude Code 안에서는 `/ration-status`, `/ration-set daily.stop 75`, `/ration-override 30`을 쓰면 됩니다. 한도에 걸린 동안에도 이 명령들은 동작합니다.
 
 ---
 
@@ -91,7 +117,7 @@ Claude Code 안에서는: `/ration-status`, `/ration-set daily.stop 75`, `/ratio
 | `daily.stop` | `70` | 5시간 사용량(%)이 이 값을 넘으면 프롬프트와 도구 호출 차단 |
 | `weekly.warn` | `70` | 주간 사용량(%)이 이 값을 넘으면 상태줄이 노란색 |
 | `weekly.stop` | `80` | 주간 사용량(%)이 이 값을 넘으면 프롬프트와 도구 호출 차단 |
-| `graceful` | `true` | 한도 초과 후 도구 호출 한 번을 더 허용해 마무리. `false`면 즉시 차단 (파일 직접 수정) |
+| `graceful` | `true` | 도구 호출 한 번을 더 허용해 마무리. `false`면 즉시 차단 |
 
 > `daily`는 달력상 하루가 아니라 Claude의 **5시간** 사용 창을 뜻합니다.
 
@@ -99,20 +125,36 @@ Claude Code 안에서는: `/ration-status`, `/ration-set daily.stop 75`, `/ratio
 
 ## 작동 원리
 
-1. **사용량 캐시:** 상태줄과 훅이 현재 5시간/주간 사용률을 가져와 `~/.claude/ration/state.json`에 캐시합니다 (최대 1분에 한 번 갱신).
-2. **`UserPromptSubmit` 훅:** `stop` 임계값을 넘으면 새 프롬프트를 막고 사유와 리셋 시간을 보여줍니다.
-3. **`PreToolUse` 훅:** `stop` 임계값을 넘으면 graceful 모드에서는 도구 호출 한 번을 통과시키면서 Claude에게 마무리하고 요약하라고 알리고, 그 뒤로는 모두 거부해 Claude가 멈춥니다.
-4. **Override:** `claude-ration override 30`으로 30분간 제한을 해제합니다.
+1. **사용량:** 훅과 상태줄이 5시간/주간 사용률을 가져와 (최대 1분에 한 번) `~/.claude/ration/state.json`에 캐시합니다.
+2. **`UserPromptSubmit` 훅:** `stop` 임계값을 넘으면 새 프롬프트를 막고, 사유와 해당 한도의 리셋 시간을 보여줍니다.
+3. **`PreToolUse` 훅:** `stop` 임계값을 넘으면 graceful 모드에서는 도구 호출 한 번을 실행시키면서 Claude에게 마무리를 지시하고, 그 뒤로는 모두 거부해 Claude가 요약과 함께 멈춥니다.
+4. **Override:** `/ration-override 30`으로 30분간 제한을 해제합니다.
+
+사용량을 10분 넘게 가져오지 못하면 상태줄에 `ration: usage ? (stale)`가 표시되고 경고가 뜹니다 (최대 1시간에 한 번). 조회에 실패한 채로 0%인 척하지 않습니다.
 
 ### 다른 상태줄을 쓰는 경우
 
-훅이 직접 사용량을 가져오기 때문에 어떤 상태줄을 쓰든 제한은 동작합니다. 이미 다른 상태줄을 쓰고 있으면 `install`은 그대로 두며, 사용량 막대만 보이지 않습니다. 막대를 보려면 `"command": "claude-ration statusline"`으로 바꾸거나 기존 상태줄 스크립트에서 함께 호출하세요.
+훅이 직접 사용량을 가져오므로 어떤 상태줄을 쓰든 (claude-hud, ccstatusline 등) 제한은 동작합니다. 이미 다른 상태줄이 있으면 `install`은 그대로 두며, 사용량 막대만 보이지 않습니다. 막대를 보려면 `"command": "claude-ration statusline"`으로 바꾸거나 기존 상태줄 스크립트에서 함께 호출하세요.
 
-### 주의사항
+---
 
-- 사용량은 Claude Code의 `/usage`가 쓰는 엔드포인트에서 읽습니다. 공개 API가 아니라서 예고 없이 바뀔 수 있습니다.
-- 인증 정보는 `~/.claude/.credentials.json`(macOS는 키체인)에서 읽습니다. Claude 구독(OAuth) 로그인만 지원하며, API 키를 쓰면 사용량이 0%로 표시됩니다.
-- 한도에 걸린 동안에도 `/ration-override`, `/ration-status`, `/ration-set`은 동작하고, 나머지 프롬프트만 막힙니다.
+## 문제 해결
+
+| 증상 | 해결 방법 |
+| :--- | :--- |
+| 상태줄에 `usage ? (not fetched yet)` / `(stale)` | `claude-ration status`로 원인을 확인하세요. 보통 Claude Code가 구독 대신 API 키로 로그인했거나, 오프라인이거나, 사용량 API가 일시적으로 요청을 제한하는 경우입니다 (후자는 저절로 풀립니다). |
+| `daily n/a` | 현재 계정에 5시간 한도가 없습니다. 주간 한도만 적용됩니다. |
+| 아무것도 막히지 않음 | `claude-ration status`를 확인하세요. 업그레이드 후에는 `claude-ration install`을 다시 실행하고 Claude Code를 재시작하세요. |
+| 훅에서 `claude-ration: command not found` | 전역 설치하세요: `npm install -g claude-ration` |
+| 막혔는데 계속 작업해야 함 | `/ration-override 30` (터미널에서는 `claude-ration override 30`). `override off`로 해제합니다. |
+
+---
+
+## 개인정보와 보안
+
+- claude-ration은 Claude Code가 로컬에 저장한 OAuth 토큰(`~/.claude/.credentials.json`, macOS는 키체인)을 읽어 **오직** `api.anthropic.com`에만 보내 사용량을 조회합니다.
+- 텔레메트리나 다른 네트워크 호출은 없습니다. 나머지 데이터는 모두 `~/.claude/ration/`에 남습니다.
+- 사용량 엔드포인트는 Claude Code의 `/usage`가 쓰는 것과 같습니다. 공개 API가 아니라서 예고 없이 바뀔 수 있으며, 그 경우 조용히 실패하지 않고 오래된 데이터 경고가 표시됩니다.
 
 ---
 
