@@ -79,5 +79,7 @@ export async function refreshUsage(): Promise<GuardianState | null> {
 export async function loadFreshState(): Promise<GuardianState> {
   const state = loadState()
   if (Date.now() - new Date(state.checked_at).getTime() <= MAX_AGE_MS) return state
+  // claim this round first: hooks of parallel tool calls start together, and without the claim each one fetches (→ HTTP 429)
+  saveState({ ...state, checked_at: new Date().toISOString() })
   return (await refreshUsage()) ?? loadState()
 }

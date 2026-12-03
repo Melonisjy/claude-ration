@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'fs'
+import { readFileSync, writeFileSync, existsSync, mkdirSync, renameSync, rmSync } from 'fs'
 import { join } from 'path'
 import { getConfigDir, GuardianConfig } from './config.js'
 
@@ -45,10 +45,21 @@ export function loadState(): GuardianState {
   }
 }
 
+// Write-then-rename so a hook running in parallel (parallel tool calls) never reads a half-written file —
+// a failed parse falls back to EMPTY_STATE and would drop override_until / graceful_grace_used on the next save.
 export function saveState(state: GuardianState): void {
   const dir = getConfigDir()
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
-  writeFileSync(getStatePath(), JSON.stringify(state, null, 2))
+  const path = getStatePath()
+  const tmp = `${path}.${process.pid}.tmp`
+  writeFileSync(tmp, JSON.stringify(state, null, 2))
+  try {
+    renameSync(tmp, path)
+  } catch {
+    // ponytail: Windows can refuse the rename while another process has the file open; plain write is the fallback
+    writeFileSync(path, JSON.stringify(state, null, 2))
+    rmSync(tmp, { force: true })
+  }
 }
 
 export function isOverrideActive(state: GuardianState, now = Date.now()): boolean {
@@ -83,12 +94,16 @@ export interface Block {
 }
 
 // Which limit is exceeded, if any. When both are, weekly wins: it is the one that resets later.
-export function blockedBy(config: GuardianConfig, state: GuardianState): Block | null {
-  if (state.weekly_pct !== null && state.weekly_pct >= config.weekly.stop) {
-    return { window: 'weekly', pct: state.weekly_pct, stop: config.weekly.stop, resetsAt: state.weekly_resets_at }
+// A window whose reset time has passed is ignored: its cached percentage is from before the reset
+// (matters when fetching keeps failing — otherwise you'd stay blocked forever on old numbers).
+export function blockedBy(config: GuardianConfig, state: GuardianState, now = Date.now()): Block | null {
+  const over = (pct: number | null, stop: number, resetsAt: string | null) =>
+    pct !== null && pct >= stop && !(resetsAt && new Date(resetsAt).getTime() <= now)
+  if (over(state.weekly_pct, config.weekly.stop, state.weekly_resets_at)) {
+    return { window: 'weekly', pct: state.weekly_pct!, stop: config.weekly.stop, resetsAt: state.weekly_resets_at }
   }
-  if (state.daily_pct !== null && state.daily_pct >= config.daily.stop) {
-    return { window: 'daily', pct: state.daily_pct, stop: config.daily.stop, resetsAt: state.daily_resets_at }
+  if (over(state.daily_pct, config.daily.stop, state.daily_resets_at)) {
+    return { window: 'daily', pct: state.daily_pct!, stop: config.daily.stop, resetsAt: state.daily_resets_at }
   }
   return null
 }

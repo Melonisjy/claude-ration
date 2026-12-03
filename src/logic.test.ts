@@ -25,18 +25,21 @@ test('reset time counts down from the stored timestamp', () => {
 })
 
 test('blockedBy reports the window that is over, with its own reset; weekly wins when both are', () => {
-  expect(blockedBy(DEFAULT_CONFIG, state())).toBeNull()
+  expect(blockedBy(DEFAULT_CONFIG, state(), NOW)).toBeNull()
 
-  const daily = blockedBy(DEFAULT_CONFIG, state({ daily_pct: 75 }))!
+  const daily = blockedBy(DEFAULT_CONFIG, state({ daily_pct: 75 }), NOW)!
   expect(daily.window).toBe('daily')
   expect(describeBlock(daily, NOW)).toContain('resets in 2h 0m')
 
-  const weekly = blockedBy(DEFAULT_CONFIG, state({ daily_pct: 75, weekly_pct: 85 }))!
+  const weekly = blockedBy(DEFAULT_CONFIG, state({ daily_pct: 75, weekly_pct: 85 }), NOW)!
   expect(weekly.window).toBe('weekly')
   expect(describeBlock(weekly, NOW)).toContain('resets in 3d 0h')
 
+  // reset time already passed → cached % is from before the reset, don't block on it
+  expect(blockedBy(DEFAULT_CONFIG, state({ daily_pct: 75, daily_resets_at: iso(-60) }), NOW)).toBeNull()
+
   // no 5-hour limit on the account → never blocks on it
-  expect(blockedBy(DEFAULT_CONFIG, state({ daily_pct: null }))).toBeNull()
+  expect(blockedBy(DEFAULT_CONFIG, state({ daily_pct: null }), NOW)).toBeNull()
 })
 
 test('stale data is flagged instead of shown as current', () => {

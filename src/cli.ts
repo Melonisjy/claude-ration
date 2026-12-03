@@ -29,9 +29,17 @@ const OURS = {
   },
 }
 
+// Never treat an unreadable settings file as empty: writing it back would wipe the user's settings
 function readJson(path: string): Record<string, unknown> {
   if (!existsSync(path)) return {}
-  try { return JSON.parse(readFileSync(path, 'utf-8')) } catch { return {} }
+  const text = readFileSync(path, 'utf-8')
+  if (!text.trim()) return {}
+  try {
+    const data = JSON.parse(text)
+    if (data && typeof data === 'object' && !Array.isArray(data)) return data
+  } catch {}
+  console.error(`Cannot parse ${path} (invalid JSON). Fix it and run this again — nothing was changed.`)
+  process.exit(1)
 }
 
 function writeJson(path: string, data: Record<string, unknown>): void {
@@ -55,6 +63,9 @@ function cmdInstall() {
     console.error('Install globally first:  npm install -g claude-ration  &&  claude-ration install')
     process.exit(1)
   }
+
+  // validate every file before writing any, so a parse error really leaves nothing changed
+  for (const path of [HOME_SETTINGS_PATH, ...LEGACY_PATHS]) readJson(path)
 
   // 1. user settings (first drop entries older versions left in settings.local.json)
   for (const path of LEGACY_PATHS) if (existsSync(path)) writeJson(path, removeOurs(readJson(path)))
@@ -102,6 +113,7 @@ Run this and show the result:
 
 function cmdUninstall() {
   // removes only claude-ration's own entries; other hooks / statusLine / MCP servers are kept
+  for (const path of [HOME_SETTINGS_PATH, ...LEGACY_PATHS]) readJson(path)  // validate all first
   for (const path of [HOME_SETTINGS_PATH, ...LEGACY_PATHS]) {
     if (!existsSync(path)) continue
     writeJson(path, removeOurs(readJson(path)))

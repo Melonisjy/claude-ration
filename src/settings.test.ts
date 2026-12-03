@@ -31,3 +31,10 @@ test('uninstall drops empty containers', () => {
   })
   expect(removeOurs({ ...settings, mcpServers: { 'claude-ration': {} } })).toEqual({})
 })
+
+test('malformed hook entries are kept, not crashed on', () => {
+  const weird = { hooks: { PreToolUse: [{ hooks: 'oops' }, null, { matcher: 'x' }], Stop: 'not-an-array' }, statusLine: 'x' }
+  const { settings } = addOurs(weird, { hooks: { PreToolUse: [newOurs] } })
+  expect(settings.hooks.PreToolUse).toEqual([{ hooks: 'oops' }, null, { matcher: 'x' }, newOurs])
+  expect(removeOurs(settings)).toEqual(weird)
+})

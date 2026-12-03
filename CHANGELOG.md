@@ -24,6 +24,9 @@ claude-ration install
 - The status line no longer calls the usage API on every redraw. That got the endpoint rate-limited (HTTP 429); fetches are now shared and capped at once a minute.
 - Accounts without a 5-hour limit show `daily n/a` instead of a misleading 0%.
 - `override abc`, `config set graceful 0` and other bad input print an error instead of crashing.
+- `install` / `uninstall` refuse to touch a settings file that isn't valid JSON (e.g. a trailing comma). Before, it was read as empty and overwritten, wiping your settings.
+- A limit whose reset time has passed no longer blocks on its old cached percentage (could keep you blocked indefinitely while fetching was failing).
+- Parallel tool calls no longer corrupt the state file or each fire their own usage request.
 
 ### Added
 
