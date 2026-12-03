@@ -7,13 +7,15 @@ import { loadState, saveState } from './state.js'
 import { main as statuslineMain } from './statusline.js'
 import { main as hookPromptMain } from './hook-prompt.js'
 import { main as hookToolMain } from './hook-tool.js'
-import { main as mcpMain } from './mcp.js'
 import { createRequire } from 'module'
 
 const require = createRequire(import.meta.url)
 const pkg = require('../package.json')
 
-const HOME_SETTINGS_PATH = join(homedir(), '.claude', 'settings.local.json')
+// ~/.claude/settings.json is the documented user-level settings file
+const HOME_SETTINGS_PATH = join(homedir(), '.claude', 'settings.json')
+// where versions <= 0.2.0 installed; install/uninstall clean them so hooks don't run twice
+const LEGACY_PATHS = [join(homedir(), '.claude', 'settings.local.json'), join(process.cwd(), '.claude', 'settings.local.json')]
 
 // ponytail: calls the globally installed binary — `npx -y claude-ration@latest` hit the npm registry on every tool call
 const BIN = 'claude-ration'
@@ -36,19 +38,13 @@ function writeJson(path: string, data: Record<string, unknown>): void {
   writeFileSync(path, JSON.stringify(data, null, 2))
 }
 
-function projectSettingsPath(): string | null {
-  const dir = join(process.cwd(), '.claude')
-  return existsSync(dir) ? join(dir, 'settings.local.json') : null
-}
-
 function install(path: string, ours: Parameters<typeof addOurs>[1]): void {
   const { settings, statusLineSkipped } = addOurs(readJson(path), ours)
   writeJson(path, settings)
   console.log('Installed to: ' + path)
   if (statusLineSkipped) {
     console.log('  ! statusLine already set by another tool — left untouched.')
-    console.log('    claude-ration reads usage from its statusline, so limits will NOT update until you')
-    console.log('    set "statusLine": { "type": "command", "command": "claude-ration statusline" } yourself.')
+    console.log('    Limits still work (hooks fetch usage themselves); only the usage bar is not shown.')
   }
 }
 
@@ -59,17 +55,11 @@ function cmdInstall() {
     process.exit(1)
   }
 
-  // 1. home directory
-  install(HOME_SETTINGS_PATH, {
-    ...OURS,
-    mcpServers: { 'claude-ration': { type: 'stdio', command: BIN, args: ['mcp'] } },
-  })
+  // 1. user settings (first drop entries older versions left in settings.local.json)
+  for (const path of LEGACY_PATHS) if (existsSync(path)) writeJson(path, removeOurs(readJson(path)))
+  install(HOME_SETTINGS_PATH, OURS)
 
-  // 2. current project's .claude/settings.local.json
-  const projectPath = projectSettingsPath()
-  if (projectPath) install(projectPath, OURS)
-
-  // 3. register slash commands
+  // 2. register slash commands
   const commandsDir = join(homedir(), '.claude', 'commands')
   mkdirSync(commandsDir, { recursive: true })
 
@@ -111,8 +101,8 @@ Run this and show the result:
 
 function cmdUninstall() {
   // removes only claude-ration's own entries; other hooks / statusLine / MCP servers are kept
-  for (const path of [HOME_SETTINGS_PATH, projectSettingsPath()]) {
-    if (!path || !existsSync(path)) continue
+  for (const path of [HOME_SETTINGS_PATH, ...LEGACY_PATHS]) {
+    if (!existsSync(path)) continue
     writeJson(path, removeOurs(readJson(path)))
     console.log('Cleaned: ' + path)
   }
@@ -185,6 +175,5 @@ switch (cmd) {
   case 'statusline': statuslineMain(); break
   case 'hook-prompt': hookPromptMain(); break
   case 'hook-tool':  hookToolMain(); break
-  case 'mcp': mcpMain(); break
   default:           printHelp()
 }

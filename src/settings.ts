@@ -8,7 +8,7 @@ const isOurs = (e: HookEntry) => !!e?.hooks?.some(h => h.command?.includes(MARK)
 
 // Appends our hook entries per event (replacing older claude-ration entries, keeping the rest).
 // statusLine is only set when empty or already ours; returns `statusLineSkipped` so the caller can warn.
-export function addOurs(s: Json, ours: { statusLine?: Json; hooks?: Record<string, HookEntry[]>; mcpServers?: Json }) {
+export function addOurs(s: Json, ours: { statusLine?: Json; hooks?: Record<string, HookEntry[]> }) {
   const out: Json = { ...s }
   let statusLineSkipped = false
 
@@ -25,8 +25,6 @@ export function addOurs(s: Json, ours: { statusLine?: Json; hooks?: Record<strin
     out.hooks = h
   }
 
-  if (ours.mcpServers) out.mcpServers = { ...(out.mcpServers ?? {}), ...ours.mcpServers }
-
   return { settings: out, statusLineSkipped }
 }
 
@@ -36,6 +34,7 @@ export function removeOurs(s: Json): Json {
 
   if (out.statusLine?.command?.includes(MARK)) delete out.statusLine
 
+  // versions <= 0.2.0 registered an MCP server here
   if (out.mcpServers) {
     const m = { ...out.mcpServers }
     delete m[MARK]

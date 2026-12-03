@@ -5,7 +5,7 @@ const other = { hooks: [{ type: 'command', command: 'my-linter' }] }
 const oldOurs = { hooks: [{ type: 'command', command: 'npx -y claude-ration@latest hook-tool' }] }
 const newOurs = { hooks: [{ type: 'command', command: 'claude-ration hook-tool' }] }
 
-test('install keeps foreign hooks/statusLine/mcp and replaces old claude-ration entries', () => {
+test('install keeps foreign hooks/statusLine and replaces old claude-ration entries', () => {
   const before = {
     statusLine: { type: 'command', command: 'claude-hud' },
     hooks: { PreToolUse: [other, oldOurs], Stop: [other] },
@@ -14,15 +14,13 @@ test('install keeps foreign hooks/statusLine/mcp and replaces old claude-ration 
   const { settings, statusLineSkipped } = addOurs(before, {
     statusLine: { type: 'command', command: 'claude-ration statusline' },
     hooks: { PreToolUse: [newOurs] },
-    mcpServers: { 'claude-ration': { command: 'claude-ration', args: ['mcp'] } },
   })
   expect(statusLineSkipped).toBe(true)
   expect(settings.statusLine.command).toBe('claude-hud')
   expect(settings.hooks.PreToolUse).toEqual([other, newOurs])
   expect(settings.hooks.Stop).toEqual([other])
-  expect(Object.keys(settings.mcpServers)).toEqual(['github', 'claude-ration'])
 
-  const after = removeOurs(settings)
+  const after = removeOurs({ ...settings, mcpServers: { ...settings.mcpServers, 'claude-ration': {} } })  // legacy MCP entry
   expect(after).toEqual({ ...before, hooks: { PreToolUse: [other], Stop: [other] } })
 })
 
@@ -30,7 +28,6 @@ test('uninstall drops empty containers', () => {
   const { settings } = addOurs({}, {
     statusLine: { type: 'command', command: 'claude-ration statusline' },
     hooks: { PreToolUse: [newOurs] },
-    mcpServers: { 'claude-ration': {} },
   })
-  expect(removeOurs(settings)).toEqual({})
+  expect(removeOurs({ ...settings, mcpServers: { 'claude-ration': {} } })).toEqual({})
 })
