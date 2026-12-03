@@ -4,7 +4,7 @@ import { readFileSync, existsSync } from 'fs'
 import { execFileSync } from 'child_process'
 import { loadState, saveState, GuardianState } from './state.js'
 
-// hooks refetch when the cached usage is older than this, so limits work even without our statusline
+// usage is refetched (by hooks and the status line) at most this often — more frequent calls get HTTP 429
 const MAX_AGE_MS = 60_000
 
 function readOAuthToken(): string | null {
@@ -24,7 +24,9 @@ function readOAuthToken(): string | null {
   }
 }
 
-async function fetchUsage(token: string): Promise<{ dailyPct: number; weeklyPct: number; resetSecs: number } | null> {
+type Usage = Pick<GuardianState, 'daily_pct' | 'weekly_pct' | 'daily_resets_at' | 'weekly_resets_at'>
+
+async function fetchUsage(token: string): Promise<Usage | null> {
   try {
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), 3000) // 3s timeout
@@ -42,51 +44,40 @@ async function fetchUsage(token: string): Promise<{ dailyPct: number; weeklyPct:
     if (!res.ok) return null
     const data = await res.json() as Record<string, unknown>
 
-    const fiveHour = data.five_hour as { utilization?: number; resets_at?: string } | null
-    const sevenDay = data.seven_day as { utilization?: number; resets_at?: string } | null
+    // a window is null when the account has no such limit; a missing key means the API changed → treat as failure
+    if (!('five_hour' in data) || !('seven_day' in data)) return null
+    type Window = { utilization?: number; resets_at?: string } | null | undefined
+    const fiveHour = data.five_hour as Window
+    const sevenDay = data.seven_day as Window
 
-    const dailyPct  = fiveHour?.utilization ?? 0
-    const weeklyPct = sevenDay?.utilization ?? 0
-    const resetsAt  = fiveHour?.resets_at ?? null
-    const resetSecs = resetsAt
-      ? Math.max(0, Math.floor((new Date(resetsAt).getTime() - Date.now()) / 1000))
-      : 0
-
-    return { dailyPct, weeklyPct, resetSecs }
+    return {
+      daily_pct: fiveHour?.utilization ?? null,
+      weekly_pct: sevenDay?.utilization ?? null,
+      daily_resets_at: fiveHour?.resets_at ?? null,
+      weekly_resets_at: sevenDay?.resets_at ?? null,
+    }
   } catch {
     return null
   }
 }
 
-// Fetches usage and saves it. Returns the new state, or null if the fetch failed (no token / network).
+// Fetches usage and saves it. Returns the new state, or null if the fetch failed (no token / network / API change).
 export async function refreshUsage(): Promise<GuardianState | null> {
   const token = readOAuthToken()
-  if (!token) return null
-  const usage = await fetchUsage(token)
-  if (!usage) return null
+  const usage = token ? await fetchUsage(token) : null
+  const now = new Date().toISOString()
   // re-read right before writing: hooks/override may have changed state during the fetch
-  const state = {
-    ...loadState(),
-    daily_pct: usage.dailyPct,
-    weekly_pct: usage.weeklyPct,
-    reset_in_seconds: usage.resetSecs,
-    updated_at: new Date().toISOString(),
-  }
+  const state = usage
+    ? { ...loadState(), ...usage, updated_at: now, checked_at: now }
+    : { ...loadState(), checked_at: now }
   saveState(state)
-  return state
+  return usage ? state : null
 }
 
-export function isStale(state: GuardianState): boolean {
-  return Date.now() - new Date(state.updated_at).getTime() > MAX_AGE_MS
-}
-
-// Cached state, refreshed first if older than MAX_AGE_MS. Falls back to the cache on fetch failure.
+// Cached state, refreshed first if the last fetch attempt is older than MAX_AGE_MS.
+// On failure the cache is returned and checked_at backs off, so an offline machine doesn't pay the 3s timeout on every tool call.
 export async function loadFreshState(): Promise<GuardianState> {
   const state = loadState()
-  if (!isStale(state)) return state
-  const fresh = await refreshUsage()
-  if (fresh) return fresh
-  // fetch failed (offline / no OAuth token): back off for MAX_AGE_MS instead of paying the 3s timeout on every tool call
-  saveState({ ...loadState(), updated_at: new Date().toISOString() })
-  return state
+  if (Date.now() - new Date(state.checked_at).getTime() <= MAX_AGE_MS) return state
+  return (await refreshUsage()) ?? loadState()
 }

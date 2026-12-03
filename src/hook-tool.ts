@@ -1,5 +1,5 @@
 import { loadConfig } from './config.js'
-import { saveState, isOverrideActive } from './state.js'
+import { saveState, isOverrideActive, blockedBy, describeBlock } from './state.js'
 import { loadFreshState } from './usage.js'
 
 // PreToolUse Hook — blocks on every tool call while over the limit
@@ -12,18 +12,14 @@ async function main() {
 
   if (isOverrideActive(state)) process.exit(0)
 
-  const dailyBlocked  = state.daily_pct  >= config.daily.stop
-  const weeklyBlocked = state.weekly_pct >= config.weekly.stop
-
-  if (!dailyBlocked && !weeklyBlocked) {
+  const block = blockedBy(config, state)
+  if (!block) {
     // back under the limit — reset the grace flag so the next time it's exceeded gets a fresh grace call
     if (state.graceful_grace_used) saveState({ ...state, graceful_grace_used: false })
     process.exit(0)
   }
 
-  const reason = dailyBlocked
-    ? `Daily limit ${config.daily.stop}% reached (currently ${state.daily_pct.toFixed(0)}%)`
-    : `Weekly limit ${config.weekly.stop}% reached (currently ${state.weekly_pct.toFixed(0)}%)`
+  const reason = describeBlock(block)
 
   if (config.graceful && !state.graceful_grace_used) {
     // graceful: let this one call through, and tell Claude (via additionalContext — stderr never reaches it) to wrap up
@@ -47,7 +43,7 @@ async function main() {
       permissionDecision: 'deny',
       permissionDecisionReason:
         `[claude-ration] ${reason}. Tool calls are blocked. ` +
-        `Summarize what is done and what remains for the user, then stop. The user can run \`claude-ration override\` to continue.`,
+        `Summarize what is done and what remains for the user, then stop. The user can run /ration-override to continue.`,
     },
   }))
   process.exit(0)

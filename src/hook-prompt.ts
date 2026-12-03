@@ -1,6 +1,8 @@
 import { loadConfig } from './config.js'
-import { isOverrideActive } from './state.js'
+import { saveState, isOverrideActive, isDataStale, blockedBy, describeBlock, formatDuration } from './state.js'
 import { loadFreshState } from './usage.js'
+
+const STALE_WARN_EVERY_MS = 60 * 60_000
 
 // UserPromptSubmit Hook — blocks before a new task starts
 async function main() {
@@ -18,28 +20,28 @@ async function main() {
   // pass through while an override is active
   if (isOverrideActive(state)) process.exit(0)
 
-  const dailyBlocked  = state.daily_pct  >= config.daily.stop
-  const weeklyBlocked = state.weekly_pct >= config.weekly.stop
+  const block = blockedBy(config, state)
+  if (block) {
+    // exit 2 = UserPromptSubmit block signal; stderr is shown to the user
+    process.stderr.write(
+      `\n🛡️  claude-ration: ${describeBlock(block)}.\n` +
+      `New prompts are blocked. To continue anyway: /ration-override [minutes]\n\n`
+    )
+    process.exit(2)
+  }
 
-  if (!dailyBlocked && !weeklyBlocked) process.exit(0)
-
-  const reason = dailyBlocked
-    ? `Daily usage ${state.daily_pct.toFixed(0)}% — over limit (${config.daily.stop}%)`
-    : `Weekly usage ${state.weekly_pct.toFixed(0)}% — over limit (${config.weekly.stop}%)`
-
-  const resetMsg = state.reset_in_seconds > 0
-    ? `Resets in ${Math.ceil(state.reset_in_seconds / 60)} minutes.`
-    : 'Resets soon.'
-
-  // print the block message to Claude Code
-  process.stderr.write(
-    `\n🛡️  claude-ration: ${reason}\n` +
-    `Cannot start a new task. ${resetMsg}\n` +
-    `To lift the limit: /ration-override [minutes]\n\n`
-  )
-
-  // exit 2 = UserPromptSubmit block signal
-  process.exit(2)
+  // usage could not be fetched for a while: limits silently stop working, so say so (at most once an hour)
+  const now = Date.now()
+  if (isDataStale(state, now) && now - new Date(state.stale_warned_at ?? 0).getTime() > STALE_WARN_EVERY_MS) {
+    saveState({ ...state, stale_warned_at: new Date(now).toISOString() })
+    const age = state.updated_at === new Date(0).toISOString()
+      ? 'has never been fetched'
+      : `is ${formatDuration(Math.floor((now - new Date(state.updated_at).getTime()) / 1000))} old`
+    process.stdout.write(JSON.stringify({
+      systemMessage: `⚠️ claude-ration: usage data ${age}, so limits may not apply. Run \`claude-ration status\` for details.`,
+    }))
+  }
+  process.exit(0)
 }
 
 export { main }
