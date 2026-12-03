@@ -54,12 +54,27 @@ daily 42% ████░░░░░░ /70%  weekly 18% ██░░░░░�
 
 ## 快速开始 (Quick Start)
 
+### 方式 A —— Claude Code 插件（推荐）
+
+在 Claude Code 中：
+
+```
+/plugin marketplace add Melonisjy/claude-ration
+/plugin install ration@ration-marketplace
+```
+
+重启 Claude Code。命令为 `/ration:status`、`/ration:set`、`/ration:override`。不会修改你的配置文件。
+
+> 插件无法设置状态栏，因此方式 A 没有用量进度条，但限制照常生效。如果也想要进度条，可额外执行 `npm install -g claude-ration` 并自行设置 `"statusLine": { "type": "command", "command": "claude-ration statusline" }`——但**不要**运行 `claude-ration install`，否则 hooks 会执行两次。
+
+### 方式 B —— npm
+
 ```bash
 npm install -g claude-ration
 claude-ration install
 ```
 
-重启 Claude Code 即可。
+重启 Claude Code。命令为 `/ration-status`、`/ration-set`、`/ration-override`。
 
 > 必须全局安装：hooks 直接调用 `claude-ration` 可执行文件，避免每次工具调用都查询 npm。因此 `npx claude-ration install` 会被拒绝。
 
@@ -68,21 +83,23 @@ claude-ration install
 - `statusLine` —— **仅在你尚未配置状态栏时**（无论哪种情况限制都会生效，见[使用其他状态栏](#使用其他状态栏)）
 - 斜杠命令 `/ration-status`、`/ration-set`、`/ration-override`
 
+方式 A 和 B **二选一**，不要同时使用。
+
 ### 升级
 
-```bash
-npm install -g claude-ration
-claude-ration install
-```
+- **插件：** `claude plugin update ration@ration-marketplace`，然后重启 Claude Code。
+- **npm：** `npm install -g claude-ration`，然后运行 `claude-ration install`（从 `0.2.0` 及更早版本升级时需要——配置位置已改为 `~/.claude/settings.json`）。
 
-从 `0.2.0` 及更早版本升级时需要重新运行 `install`（配置位置已改为 `~/.claude/settings.json`）。详见 [CHANGELOG](./CHANGELOG.md)。
+详见 [CHANGELOG](./CHANGELOG.md)。
 
 ### 卸载
 
-```bash
-claude-ration uninstall        # 仅从配置中删除 claude-ration 的条目
-npm uninstall -g claude-ration
-```
+- **插件：** `/plugin uninstall ration@ration-marketplace`
+- **npm：**
+  ```bash
+  claude-ration uninstall        # 仅从配置中删除 claude-ration 的条目
+  npm uninstall -g claude-ration
+  ```
 
 ---
 
@@ -98,7 +115,7 @@ npm uninstall -g claude-ration
 | `claude-ration override [分钟]` | 临时解除限制（默认 60 分钟，最多 1440 分钟） |
 | `claude-ration override off` | 提前结束 override |
 
-在 Claude Code 中：`/ration-status`、`/ration-set daily.stop 75`、`/ration-override 30`。被拦截期间这些命令仍然可用。
+在 Claude Code 中：`/ration-status`、`/ration-set daily.stop 75`、`/ration-override 30`（插件为 `/ration:status`、`/ration:set daily.stop 75`、`/ration:override 30`）。被拦截期间这些命令仍然可用。
 
 ---
 

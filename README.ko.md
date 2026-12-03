@@ -54,12 +54,27 @@ daily 42% ████░░░░░░ /70%  weekly 18% ██░░░░░�
 
 ## 빠른 시작 (Quick Start)
 
+### 방법 A — Claude Code 플러그인 (추천)
+
+Claude Code 안에서:
+
+```
+/plugin marketplace add Melonisjy/claude-ration
+/plugin install ration@ration-marketplace
+```
+
+Claude Code를 재시작하세요. 명령은 `/ration:status`, `/ration:set`, `/ration:override`입니다. 설정 파일은 건드리지 않습니다.
+
+> 플러그인은 상태줄을 설정할 수 없어서 방법 A에는 사용량 막대가 없습니다. 막대가 없어도 제한은 동작합니다. 막대도 보고 싶으면 `npm install -g claude-ration`을 추가로 설치하고 `"statusLine": { "type": "command", "command": "claude-ration statusline" }`을 직접 설정하세요. 단, `claude-ration install`은 **실행하지 마세요**. 훅이 두 번 실행됩니다.
+
+### 방법 B — npm
+
 ```bash
 npm install -g claude-ration
 claude-ration install
 ```
 
-Claude Code를 재시작하면 끝입니다.
+Claude Code를 재시작하세요. 명령은 `/ration-status`, `/ration-set`, `/ration-override`입니다.
 
 > 전역 설치가 필요합니다. 훅이 `claude-ration` 바이너리를 직접 호출해야 도구 호출마다 npm 조회가 생기지 않기 때문입니다. 그래서 `npx claude-ration install`은 거부됩니다.
 
@@ -68,21 +83,23 @@ Claude Code를 재시작하면 끝입니다.
 - `statusLine` — **다른 상태줄이 없을 때만** (어느 쪽이든 제한은 동작합니다. [다른 상태줄을 쓰는 경우](#다른-상태줄을-쓰는-경우) 참고)
 - 슬래시 명령 `/ration-status`, `/ration-set`, `/ration-override`
 
+방법 A와 B 중 **하나만** 쓰세요.
+
 ### 업그레이드
 
-```bash
-npm install -g claude-ration
-claude-ration install
-```
+- **플러그인:** `claude plugin update ration@ration-marketplace` 후 Claude Code 재시작
+- **npm:** `npm install -g claude-ration` 후 `claude-ration install` (`0.2.0` 이하에서 올릴 때 필요 — 설정 위치가 `~/.claude/settings.json`으로 바뀜)
 
-`0.2.0` 이하에서 올릴 때는 `install`을 다시 실행해야 합니다 (설정 위치가 `~/.claude/settings.json`으로 바뀜). 자세한 내용은 [CHANGELOG](./CHANGELOG.md)를 참고하세요.
+자세한 내용은 [CHANGELOG](./CHANGELOG.md)를 참고하세요.
 
 ### 제거
 
-```bash
-claude-ration uninstall        # 설정에서 claude-ration 항목만 제거
-npm uninstall -g claude-ration
-```
+- **플러그인:** `/plugin uninstall ration@ration-marketplace`
+- **npm:**
+  ```bash
+  claude-ration uninstall        # 설정에서 claude-ration 항목만 제거
+  npm uninstall -g claude-ration
+  ```
 
 ---
 
@@ -98,7 +115,7 @@ npm uninstall -g claude-ration
 | `claude-ration override [분]` | 일시적으로 제한 해제 (기본 60분, 최대 1440분) |
 | `claude-ration override off` | override 조기 종료 |
 
-Claude Code 안에서는 `/ration-status`, `/ration-set daily.stop 75`, `/ration-override 30`을 쓰면 됩니다. 한도에 걸린 동안에도 이 명령들은 동작합니다.
+Claude Code 안에서는 `/ration-status`, `/ration-set daily.stop 75`, `/ration-override 30`을 쓰면 됩니다 (플러그인은 `/ration:status`, `/ration:set daily.stop 75`, `/ration:override 30`). 한도에 걸린 동안에도 이 명령들은 동작합니다.
 
 ---
 

@@ -1,0 +1,10 @@
+{
+  "name": "ration",
+  "version": "0.2.2",
+  "description": "Stops Claude Code before the rate limit cuts it off mid-edit: blocks prompts and tool calls at your usage threshold and has Claude wrap up first.",
+  "author": { "name": "Melonisjy", "url": "https://github.com/Melonisjy" },
+  "homepage": "https://github.com/Melonisjy/claude-ration",
+  "repository": "https://github.com/Melonisjy/claude-ration",
+  "license": "MIT",
+  "keywords": ["usage", "rate-limit", "hooks", "quota"]
+}

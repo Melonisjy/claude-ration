@@ -1,0 +1,19 @@
+{
+  "description": "claude-ration: block new prompts and tool calls once usage passes the configured stop threshold",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/node_modules/claude-ration/dist/cli.js", "hook-prompt"] }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/node_modules/claude-ration/dist/cli.js", "hook-tool"] }
+        ]
+      }
+    ]
+  }
+}

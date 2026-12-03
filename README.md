@@ -54,12 +54,27 @@ daily 42% ████░░░░░░ /70%  weekly 18% ██░░░░░�
 
 ## Quick Start
 
+### Option A — Claude Code plugin (recommended)
+
+Inside Claude Code:
+
+```
+/plugin marketplace add Melonisjy/claude-ration
+/plugin install ration@ration-marketplace
+```
+
+Restart Claude Code. Commands are `/ration:status`, `/ration:set`, `/ration:override`. Nothing is written to your settings files.
+
+> Plugins can't set a status line, so Option A has no usage bar. Limits work without it. To get the bar too, add `npm install -g claude-ration` and set `"statusLine": { "type": "command", "command": "claude-ration statusline" }` yourself — but **don't** run `claude-ration install`, or the hooks run twice.
+
+### Option B — npm
+
 ```bash
 npm install -g claude-ration
 claude-ration install
 ```
 
-Restart Claude Code. That's it.
+Restart Claude Code. Commands are `/ration-status`, `/ration-set`, `/ration-override`.
 
 > A global install is required: the hooks call the `claude-ration` binary directly so they stay fast (no npm lookup on every tool call). `npx claude-ration install` is refused for that reason.
 
@@ -68,21 +83,23 @@ Restart Claude Code. That's it.
 - a `statusLine` — **only if you don't have one yet** (limits work either way, see [Using another status line](#using-another-status-line))
 - the slash commands `/ration-status`, `/ration-set`, `/ration-override`
 
+Use Option A **or** B, not both.
+
 ### Upgrading
 
-```bash
-npm install -g claude-ration
-claude-ration install
-```
+- **Plugin:** `claude plugin update ration@ration-marketplace`, then restart Claude Code.
+- **npm:** `npm install -g claude-ration`, then `claude-ration install` (needed when coming from `0.2.0` or earlier — settings moved to `~/.claude/settings.json`).
 
-Re-running `install` is needed when upgrading from `0.2.0` or earlier (settings moved to `~/.claude/settings.json`). See the [CHANGELOG](./CHANGELOG.md).
+See the [CHANGELOG](./CHANGELOG.md).
 
 ### Uninstall
 
-```bash
-claude-ration uninstall        # removes only claude-ration's entries from your settings
-npm uninstall -g claude-ration
-```
+- **Plugin:** `/plugin uninstall ration@ration-marketplace`
+- **npm:**
+  ```bash
+  claude-ration uninstall        # removes only claude-ration's entries from your settings
+  npm uninstall -g claude-ration
+  ```
 
 ---
 
@@ -98,7 +115,7 @@ npm uninstall -g claude-ration
 | `claude-ration override [minutes]` | Lift limits temporarily (default 60, max 1440) |
 | `claude-ration override off` | End an override early |
 
-Inside Claude Code: `/ration-status`, `/ration-set daily.stop 75`, `/ration-override 30`. These keep working while you are blocked.
+Inside Claude Code: `/ration-status`, `/ration-set daily.stop 75`, `/ration-override 30` (plugin: `/ration:status`, `/ration:set daily.stop 75`, `/ration:override 30`). These keep working while you are blocked.
 
 ---
 

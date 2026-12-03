@@ -1,0 +1,12 @@
+{
+  "name": "ration-marketplace",
+  "owner": { "name": "Melonisjy", "url": "https://github.com/Melonisjy" },
+  "description": "claude-ration: usage limits for Claude Code",
+  "plugins": [
+    {
+      "name": "ration",
+      "source": "./plugin",
+      "description": "Stops Claude Code before the rate limit cuts it off mid-edit."
+    }
+  ]
+}

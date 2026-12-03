@@ -1,0 +1,8 @@
+{
+  "name": "claude-ration-plugin",
+  "private": true,
+  "description": "Claude Code plugin wrapper: installs the published claude-ration CLI that the hooks and commands run",
+  "dependencies": {
+    "claude-ration": "0.2.2"
+  }
+}
