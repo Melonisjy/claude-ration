@@ -49,10 +49,10 @@ claude-ration install
 
 > 必须全局安装：hooks 直接调用 `claude-ration` 可执行文件，避免每次工具调用都查询 npm。因此 `npx claude-ration install` 会被拒绝。
 
-`install` 会写入 `~/.claude/settings.local.json`（如果当前项目有 `.claude` 文件夹，也会写入 `./.claude/settings.local.json`）：
+`install` 会写入 `~/.claude/settings.json`：
 - `statusLine` —— **仅在你尚未配置其他状态栏时**（见[使用其他状态栏](#使用其他状态栏)）
 - `UserPromptSubmit` 和 `PreToolUse` hooks —— 追加在已有 hooks 之后，原有 hooks 保持不变
-- 一个 MCP 服务器，以及斜杠命令 `/ration-status`、`/ration-set`、`/ration-override`
+- 斜杠命令 `/ration-status`、`/ration-set`、`/ration-override`
 
 卸载：`claude-ration uninstall`，只会删除 claude-ration 自己添加的条目。
 
@@ -99,20 +99,20 @@ claude-ration install
 
 ## 工作原理
 
-1. **状态栏：** Claude Code 每次刷新状态栏时，获取当前 5 小时/每周用量并缓存到 `~/.claude/ration/state.json`。
+1. **用量缓存：** 状态栏和 hooks 会获取当前 5 小时/每周用量并缓存到 `~/.claude/ration/state.json`（最多每分钟刷新一次）。
 2. **`UserPromptSubmit` hook：** 超过 `stop` 阈值时拦截新提示词，并显示原因和重置时间。
-3. **`PreToolUse` hook：** 超过 `stop` 阈值时，graceful 模式下放行一次工具调用，之后全部拒绝，Claude 随之停止。
+3. **`PreToolUse` hook：** 超过 `stop` 阈值时，graceful 模式下放行一次工具调用并提示 Claude 收尾总结；之后全部拒绝，Claude 随之停止。
 4. **Override：** `claude-ration override 30` 临时解除限制 30 分钟。
 
 ### 使用其他状态栏
 
-用量数据只在运行 `claude-ration statusline` 时更新。如果你已在使用其他状态栏，`install` 不会覆盖它，只会给出警告——但这样用量不会更新，限制也不会生效。请改为 `"command": "claude-ration statusline"`，或在你自己的状态栏脚本中一并调用。
+hooks 会自行获取用量，因此无论使用哪种状态栏，限制都会生效。如果你已在使用其他状态栏，`install` 不会覆盖它，只是看不到用量进度条。如需显示，请改为 `"command": "claude-ration statusline"`，或在你自己的状态栏脚本中一并调用。
 
 ### 注意事项
 
 - 用量读取自 Claude Code `/usage` 所用的接口，它不是公开 API，可能随时变更。
 - 凭据读取自 `~/.claude/.credentials.json`（macOS 上为钥匙串）。仅支持 Claude 订阅（OAuth）登录；使用 API key 时用量始终为 0%。
-- 达到限制后斜杠命令也可能被拦截，请在另一个终端运行 `claude-ration override`。
+- 被拦截期间，`/ration-override`、`/ration-status`、`/ration-set` 仍可使用，其他提示词会被拦截。
 
 ---
 

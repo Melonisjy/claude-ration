@@ -49,10 +49,10 @@ claude-ration install
 
 > 전역 설치가 필요합니다. 훅이 `claude-ration` 바이너리를 직접 호출해야 도구 호출마다 npm 조회가 생기지 않기 때문입니다. 그래서 `npx claude-ration install`은 거부됩니다.
 
-`install`은 `~/.claude/settings.local.json`에 다음을 추가합니다 (현재 프로젝트에 `.claude` 폴더가 있으면 `./.claude/settings.local.json`에도):
+`install`은 `~/.claude/settings.json`에 다음을 추가합니다:
 - `statusLine` — **다른 상태줄이 없을 때만** ([다른 상태줄을 쓰는 경우](#다른-상태줄을-쓰는-경우) 참고)
 - `UserPromptSubmit`, `PreToolUse` 훅 — 기존 훅 뒤에 추가되며, 기존 훅은 그대로 유지됩니다
-- MCP 서버와 슬래시 명령 `/ration-status`, `/ration-set`, `/ration-override`
+- 슬래시 명령 `/ration-status`, `/ration-set`, `/ration-override`
 
 제거는 `claude-ration uninstall` — claude-ration이 추가한 항목만 지웁니다.
 
@@ -99,20 +99,20 @@ Claude Code 안에서는: `/ration-status`, `/ration-set daily.stop 75`, `/ratio
 
 ## 작동 원리
 
-1. **상태줄:** Claude Code가 상태줄을 갱신할 때마다 현재 5시간/주간 사용률을 가져와 `~/.claude/ration/state.json`에 캐시합니다.
+1. **사용량 캐시:** 상태줄과 훅이 현재 5시간/주간 사용률을 가져와 `~/.claude/ration/state.json`에 캐시합니다 (최대 1분에 한 번 갱신).
 2. **`UserPromptSubmit` 훅:** `stop` 임계값을 넘으면 새 프롬프트를 막고 사유와 리셋 시간을 보여줍니다.
-3. **`PreToolUse` 훅:** `stop` 임계값을 넘으면 graceful 모드에서는 도구 호출 한 번을 통과시키고, 그 뒤로는 모두 거부해 Claude가 멈춥니다.
+3. **`PreToolUse` 훅:** `stop` 임계값을 넘으면 graceful 모드에서는 도구 호출 한 번을 통과시키면서 Claude에게 마무리하고 요약하라고 알리고, 그 뒤로는 모두 거부해 Claude가 멈춥니다.
 4. **Override:** `claude-ration override 30`으로 30분간 제한을 해제합니다.
 
 ### 다른 상태줄을 쓰는 경우
 
-사용량은 `claude-ration statusline`이 실행될 때만 갱신됩니다. 이미 다른 상태줄을 쓰고 있으면 `install`은 그대로 두고 경고만 출력합니다. 이 경우 사용량이 갱신되지 않아 제한이 동작하지 않으니, `"command": "claude-ration statusline"`으로 바꾸거나 기존 상태줄 스크립트에서 함께 호출하세요.
+훅이 직접 사용량을 가져오기 때문에 어떤 상태줄을 쓰든 제한은 동작합니다. 이미 다른 상태줄을 쓰고 있으면 `install`은 그대로 두며, 사용량 막대만 보이지 않습니다. 막대를 보려면 `"command": "claude-ration statusline"`으로 바꾸거나 기존 상태줄 스크립트에서 함께 호출하세요.
 
 ### 주의사항
 
 - 사용량은 Claude Code의 `/usage`가 쓰는 엔드포인트에서 읽습니다. 공개 API가 아니라서 예고 없이 바뀔 수 있습니다.
 - 인증 정보는 `~/.claude/.credentials.json`(macOS는 키체인)에서 읽습니다. Claude 구독(OAuth) 로그인만 지원하며, API 키를 쓰면 사용량이 0%로 표시됩니다.
-- 한도에 걸리면 슬래시 명령도 막힐 수 있습니다. 다른 터미널에서 `claude-ration override`를 실행하세요.
+- 한도에 걸린 동안에도 `/ration-override`, `/ration-status`, `/ration-set`은 동작하고, 나머지 프롬프트만 막힙니다.
 
 ---
 

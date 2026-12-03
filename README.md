@@ -49,10 +49,10 @@ Then restart Claude Code. That's it.
 
 > A global install is required: the hooks call the `claude-ration` binary directly so they stay fast (no npm lookup on every tool call). `npx claude-ration install` is refused for that reason.
 
-`install` adds to `~/.claude/settings.local.json` (and to `./.claude/settings.local.json` if the current project has a `.claude` folder):
+`install` adds to `~/.claude/settings.json`:
 - a `statusLine` — **only if you don't already have one** (see [Using another status line](#using-another-status-line))
 - `UserPromptSubmit` and `PreToolUse` hooks — appended, your existing hooks are kept
-- an MCP server and the slash commands `/ration-status`, `/ration-set`, `/ration-override`
+- the slash commands `/ration-status`, `/ration-set`, `/ration-override`
 
 To remove it, `claude-ration uninstall` deletes only claude-ration's own entries.
 
@@ -99,20 +99,20 @@ Stored in `~/.claude/ration/config.json` (created by `config set`):
 
 ## How It Works
 
-1. **Status line:** each time Claude Code refreshes the status line, `claude-ration` fetches your current 5-hour/weekly utilization and caches it in `~/.claude/ration/state.json`.
+1. **Usage cache:** the status line and the hooks fetch your current 5-hour/weekly utilization and cache it in `~/.claude/ration/state.json` (refreshed at most once a minute).
 2. **`UserPromptSubmit` hook:** over the `stop` threshold → your new prompt is blocked with the reason and reset time.
-3. **`PreToolUse` hook:** over the `stop` threshold → in graceful mode one tool call passes, after that every tool call is denied and Claude stops.
+3. **`PreToolUse` hook:** over the `stop` threshold → in graceful mode one tool call passes and Claude is told to wrap up and summarize; after that every tool call is denied and Claude stops.
 4. **Override:** `claude-ration override 30` lifts the limits for 30 minutes.
 
 ### Using another status line
 
-Usage data is only refreshed by `claude-ration statusline`. If you already use another status line, `install` leaves it alone and warns you — but then the cached usage never updates and the limits won't trigger. Either switch to `"command": "claude-ration statusline"` or call it from your own status line script.
+The hooks fetch usage on their own, so limits work with any status line. If you already use another status line, `install` leaves it alone — you just won't see the usage bar. To see it, switch to `"command": "claude-ration statusline"` or call it from your own status line script.
 
 ### Caveats
 
 - Usage is read from the same endpoint Claude Code uses for `/usage`, which is not a public API and may change without notice.
 - Credentials are read from `~/.claude/.credentials.json`, or from the Keychain on macOS. Only Claude subscription (OAuth) logins are supported; with an API key the usage stays at 0%.
-- Once a limit is hit, slash commands may be blocked too — run `claude-ration override` from another terminal.
+- While blocked, `/ration-override`, `/ration-status` and `/ration-set` still work; every other prompt is blocked.
 
 ---
 
