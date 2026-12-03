@@ -1,10 +1,19 @@
 import { loadConfig } from './config.js'
-import { loadState, isOverrideActive } from './state.js'
+import { isOverrideActive } from './state.js'
+import { loadFreshState } from './usage.js'
 
 // UserPromptSubmit Hook — blocks before a new task starts
 async function main() {
+  let raw = ''
+  for await (const chunk of process.stdin) raw += chunk
+
+  // our own slash commands (/ration-override, /ration-status, /ration-set) must work while blocked
+  try {
+    if (/^\s*\/ration-/.test(JSON.parse(raw).prompt ?? '')) process.exit(0)
+  } catch {}
+
   const config = loadConfig()
-  const state  = loadState()
+  const state  = await loadFreshState()
 
   // pass through while an override is active
   if (isOverrideActive(state)) process.exit(0)
@@ -26,7 +35,7 @@ async function main() {
   process.stderr.write(
     `\n🛡️  claude-ration: ${reason}\n` +
     `Cannot start a new task. ${resetMsg}\n` +
-    `To lift the limit: claude-ration override\n\n`
+    `To lift the limit: /ration-override [minutes]\n\n`
   )
 
   // exit 2 = UserPromptSubmit block signal

@@ -16,7 +16,7 @@ const EMPTY_STATE: GuardianState = {
   weekly_pct: 0,
   reset_in_seconds: 0,
   override_until: null,
-  updated_at: new Date().toISOString(),
+  updated_at: new Date(0).toISOString(),  // never fetched → stale
   graceful_grace_used: false,
 }
 
